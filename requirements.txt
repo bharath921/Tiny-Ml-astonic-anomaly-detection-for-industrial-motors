@@ -1,0 +1,3 @@
+numpy
+scipy
+npTDMS==1.14.0

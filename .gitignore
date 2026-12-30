@@ -1,0 +1,10 @@
+/current/
+/vibration/
+/mic/
+.checklibs/
+.venv/
+__pycache__/
+*.pyc
+*.tdms
+*.mat
+*.xlsx
