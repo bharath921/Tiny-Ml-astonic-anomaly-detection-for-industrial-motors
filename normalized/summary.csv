@@ -1,0 +1,13 @@
+sensor,fold,features,train,train_fault,validation,validation_fault,test,test_fault,excluded,excluded_fault
+current,train_0Nm,9,300,0,1440,1320,1440,1320,1320,1320
+temperature,train_0Nm,4,300,0,1440,1320,1440,1320,1320,1320
+current,train_2Nm,9,120,0,1440,1320,1620,1320,1320,1320
+temperature,train_2Nm,4,120,0,1440,1320,1620,1320,1320,1320
+current,train_4Nm,9,120,0,1620,1320,1440,1320,1320,1320
+temperature,train_4Nm,4,120,0,1620,1320,1440,1320,1320,1320
+vibration,train_0Nm,39,300,0,1440,1320,1440,1320,1320,1320
+vibration,train_2Nm,38,120,0,1440,1320,1620,1320,1320,1320
+vibration,train_4Nm,38,120,0,1620,1320,1440,1320,1320,1320
+mic,main,64,35,0,135,120,130,120,0,0
+12V_DC,main,3,180,0,120,60,120,60,180,180
+415V_AC,main,4,180,0,120,60,120,60,180,180

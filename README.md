@@ -30,6 +30,19 @@ To regenerate the report and CSVs from the included data, run the [analysis scri
     python -m pip install -r requirements.txt
     python eda.py
 
+## Normalized datasets and splits
+
+Browse the [12 configurations](normalized/), [window counts](normalized/summary.csv) and [split documentation](normalized/README.md). Each folder contains model inputs and labels in `data.npz`, feature order and scaling statistics in `scaler.json`, and source assignments in `manifest.csv`.
+
+The [preparation script](prepare_splits.py) fits each Z-score scaler on healthy training windows only and drops features that are constant or nearly constant in training. Run the [verifier](verify_splits.py) directly to check the published files. To rebuild and verify them from the repository root, run
+
+    python prepare_splits.py
+    python verify_splits.py
+
+Current, temperature and vibration each rotate 0, 2 and 4 Nm through training, validation and testing. Evaluate each configuration separately because a new load can trigger false alarms. Audio uses consecutive segments of one healthy recording, so its results are exploratory. Both synthetic voltage datasets keep whole runs together and remain separate from the motor recordings.
+
+Extreme standardized values are preserved. Check for saturation before INT8 deployment.
+
 ## Synthetic voltage datasets
 
 Each simulation contains 60 ten-second runs sampled at 1 kHz. Start with the one-second summaries for a quick look at the 600 windows per supply.
