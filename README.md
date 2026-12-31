@@ -17,6 +17,19 @@ Use Python 3.11 from the repository root. The processed files are included, so v
 
 See the [processing notes](processed/README.md) and [channel audit](sensor_audit.csv). These tables are separate. Matching filenames do not establish synchronization. Nine outer bearing fault files have two empty current channels. Only the common current channel was used. Exclude all metadata from training.
 
+## Exploratory data analysis
+
+[Download the HTML report](https://github.com/bharath921/Tiny-Ml-astonic-anomaly-detection-for-industrial-motors/raw/refs/heads/main/eda/report.html) and open it in a browser to view all five charts offline. The [EDA folder](eda/) also contains median values by condition, Pearson correlation matrices and a [125-feature audit](eda/feature_audit.csv).
+
+At 2 Nm, the first accelerometer's median RMS was 1.65 g for healthy operation, 1.64 g for rotor imbalance and 10.24 g for inner bearing faults. RMS alone could miss imbalance. Healthy median current rose from 2.20 A at 0 Nm to 2.70 A at 4 Nm, so compare current at matching loads.
+
+The report covers 9,300 one-second windows from motor recordings and 1,200 from separate voltage simulations. Windows from the same recording are correlated. The analysis includes all synthetic splits. Use independent runs to evaluate future models.
+
+To regenerate the report and CSVs from the included data, run the [analysis script](eda.py) from the repository root.
+
+    python -m pip install -r requirements.txt
+    python eda.py
+
 ## Synthetic voltage datasets
 
 Each simulation contains 60 ten-second runs sampled at 1 kHz. Start with the one-second summaries for a quick look at the 600 windows per supply.
