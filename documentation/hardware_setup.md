@@ -73,8 +73,10 @@ Use the **64-bit** Raspberry Pi OS. The INT8 runtime has no 32-bit version, and 
 2. `bash deploy/install_pi.sh`. It installs the packages and turns on I2C, one-wire and the microphone. It keeps a copy of your old `config.txt`.
 3. `sudo reboot`
 4. `.venv/bin/python hardware/check_sensors.py`. Each sensor must say OK.
-5. `.venv/bin/python dashboard/app.py --mode hardware --host 0.0.0.0`
-6. On a phone or laptop on the same Wi-Fi, open `http://<Pi address>:5000`. `hostname -I` shows the address. There is no password, so use only a network you trust.
+5. `.venv/bin/python dashboard/app.py --set-password`
+6. `.venv/bin/python dashboard/app.py --mode hardware --host 0.0.0.0`
+7. On a phone or laptop on the same Wi-Fi, open `http://<Pi address>:5000`. `hostname -I` shows the address. Sign in with your password. Use only a network you trust, because the connection is not encrypted.
+8. Once it all works, start it at every power-on: `sudo systemctl enable --now machine-monitor`. It restarts by itself if monitoring freezes for 30 seconds.
 
 ## First calibration
 
@@ -93,6 +95,10 @@ The healthy baseline works at once. To use an INT8 autoencoder for sound and vib
 3. Copy the new folder `data/prototype/models` back to the Pi and restart the dashboard.
 
 It needs at least 5 minutes of healthy data. A new calibration makes the old model expire, and the app says so.
+
+## Test it and score the results
+
+Record labelled tests in the dashboard, then run `.venv/bin/python evaluation/evaluate_prototype.py`. The steps are in the [dashboard notes](../dashboard/README.md#record-a-test). Keep a guard over moving parts, and switch the motor off before you attach or remove anything.
 
 ## Measure real performance
 

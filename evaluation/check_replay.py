@@ -49,7 +49,7 @@ def main():
             original = model.score(row)[0]
             guarded = model.score(row, guard=True)[0]
             local = load_score(row, refs[load], names)[0] if name == "current" else 0.
-            combined = max(local, guarded)
+            combined = max(local, original)     # what the dashboard uses by default
             confirmed.append(state.update(combined) != NORMAL)
             records.append((name, load, condition != "Normal", model.fallback, original, guarded, combined))
         decisions.append(dict(sensor=name, load=load, condition=condition, seconds=len(stream),

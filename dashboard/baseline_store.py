@@ -26,17 +26,17 @@ def save(path, samples):
     np.savez_compressed(path, baseline_id=now.isoformat(), **{k: np.array(v) for k, v in samples.items()})
 
 
-def load(path, margin, notes):
+def load(path, margin, notes, range_fallback=False):
     """Return sensor -> detector. Trained prototype models are used when they match."""
     path = Path(path)
     if not path.exists():
         return {}
     with np.load(path) as data:
         data = dict(data)
-    return build(data, str(data.pop("baseline_id")), path.parent / "models", margin, notes)
+    return build(data, str(data.pop("baseline_id")), path.parent / "models", margin, notes, range_fallback)
 
 
-def build(samples, baseline_id, models, margin, notes):
+def build(samples, baseline_id, models, margin, notes, range_fallback=False):
     detectors = {}
     for sensor, (names, floor) in LEARNED.items():
         if sensor not in samples:
@@ -44,7 +44,8 @@ def build(samples, baseline_id, models, margin, notes):
         detectors[sensor] = HealthyBaseline(samples[sensor], floor, names, margin)
         if models and (Path(models) / f"{sensor}.json").exists():
             try:
-                detectors[sensor] = PrototypeAutoencoder(models, sensor, baseline_id, margin, detectors[sensor])
+                detectors[sensor] = PrototypeAutoencoder(models, sensor, baseline_id, margin,
+                                                         detectors[sensor] if range_fallback else None)
             except (ImportError, ValueError, OSError) as error:
                 notes.append(f"The trained {sensor} model was not used: {error}")
     return detectors

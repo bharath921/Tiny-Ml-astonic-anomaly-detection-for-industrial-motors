@@ -10,6 +10,7 @@ from pathlib import Path
 import json
 import os
 import re
+import sqlite3
 import sys
 import threading
 import time
@@ -24,6 +25,9 @@ sys.path.insert(0, str(ROOT))
 from dashboard import baseline_store
 from dashboard.detectors import Autoencoder, temperature_score, voltage_score, load_score
 from dashboard.disk_log import DiskLog
+from dashboard.history_store import HistoryStore
+from dashboard.trials import LABELS, LENGTHS, Trial
+from dashboard.watchdog import notify
 from fusion.decision_engine import (ANOMALY, NEEDS_BASELINE, NORMAL, NOT_AVAILABLE, PAUSED, SENSOR_ERROR,
                                     STOPPED, WARNING, SensorState, advice, machine_state)
 from hardware import features
@@ -74,10 +78,11 @@ class Monitor:
         self.models = {name: Autoencoder(name, card, arrays, HERE / "runtime", self.config["engine"])
                        for name, card in self.cards.items()}
         self.seed, self.alerts, self.live_factory = seed, alerts, live_factory
-        self.data_folder = Path(data_folder or ROOT / "data")
+        self.data_folder = Path(data_folder or os.environ.get("MACHINE_MONITOR_DATA") or ROOT / "data")
         self.lock = threading.RLock()
         self.process = psutil.Process()
-        self.device, self.log, self.source = None, None, {}
+        self.device = self.log = self.store = self.trial = None
+        self.source = {}
         self.configure({"mode": "replay", "load": 2, "condition": "Normal", "voltage": "normal"})
 
     # ---- choices -----------------------------------------------------------------------
@@ -94,6 +99,7 @@ class Monitor:
         for names in recordings.values():
             names.sort(key=lambda n: (n != "Normal", n))
         return {"recordings": recordings, "simulated_faults": list(FAULTS), "live_available": self.live_available,
+                "trial_labels": LABELS, "trial_lengths": LENGTHS,
                 "voltages": sorted((k.split("|")[1] for k in self.replay if k.startswith("voltage|")),
                                    key=lambda n: (n != "normal", n))}
 
@@ -129,6 +135,8 @@ class Monitor:
                     if self.calibration and source["fault"] != self.device.fault:
                         self.calibration = None
                         self._event("INFO", "Calibration cancelled because the simulated condition changed.")
+                    if self.trial and source["fault"] != self.device.fault:
+                        self.stop_trial("The simulated condition changed during the test.")
                     self.device.fault = source["fault"]     # the same motor develops a fault
                 self.source = source
                 return
@@ -143,10 +151,24 @@ class Monitor:
             self.events = deque(maxlen=200)
             self.machine, self.last, self.detectors, self.problems = NORMAL, None, {}, {}
             self.started = datetime.now()
+            if source["mode"] != "replay":
+                self._open_store()
             if source["mode"] == "simulation":
                 self._start_simulation()
             elif source["mode"] == "hardware":
                 self._start_hardware()
+
+    def _open_store(self):
+        try:
+            self.store = HistoryStore(self.data_folder / "history.db", self.config["history_days_kept"])
+            self.events.extend(self.store.events(self.source["mode"]))
+        except (OSError, sqlite3.Error) as error:
+            self._stop_storing(error)
+
+    def _stop_storing(self, error):
+        """Monitoring matters more than its history, so carry on without it."""
+        self.store = None
+        self._event(SENSOR_ERROR, f"History is not being saved: {error}")
 
     def _start_simulation(self):
         self.device = VirtualMotor(self.seed)
@@ -177,7 +199,8 @@ class Monitor:
 
     def _load_hardware_baseline(self):
         notes = []
-        self.detectors = baseline_store.load(self.baseline_file, self.config["baseline_margin"], notes)
+        self.detectors = baseline_store.load(self.baseline_file, self.config["baseline_margin"], notes,
+                                             self.config.get("int8_range_fallback", False))
         for note in notes:
             self._event("INFO", note)
 
@@ -203,6 +226,38 @@ class Monitor:
                 raise ValueError("The machine is not normal. Check it first, then confirm that it is healthy.")
             self.calibration = {"seconds": seconds, "samples": {name: [] for name in baseline_store.LEARNED}, "ticks": 0}
             self._event("INFO", f"Calibration started for {seconds} seconds.")
+
+    def start_trial(self, label, seconds):
+        """Record a labelled test. Alert confirmation starts afresh so that delays are comparable."""
+        with self.lock:
+            if self.source["mode"] == "replay":
+                raise ValueError("Tests are recorded with the simulated motor or live sensors.")
+            if label not in LABELS or type(seconds) is not int or seconds not in LENGTHS:
+                raise ValueError("Unknown test or length.")
+            if self.trial or self.calibration:
+                raise ValueError("Wait until the running test or calibration ends.")
+            if self.last is None or self.machine in (STOPPED, SENSOR_ERROR, NEEDS_BASELINE):
+                raise ValueError("The motor must be running, calibrated and measured by every sensor.")
+            self.states = {s: SensorState(self.config) for s in SENSORS}
+            self.trial = Trial(self.data_folder / "trials", self.source["mode"], label, seconds, self.engines())
+            self._event("INFO", f"Test started: {label}, {seconds} seconds.")
+
+    def stop_trial(self, reason="Stopped by hand."):
+        with self.lock:
+            if self.trial:
+                trial, self.trial = self.trial, None
+                trial.save()
+                self._event("INFO", f"Test ended early: {trial.data['label']}. {reason}")
+
+    def _record_trial(self, machine, causes, sensors):
+        try:
+            if self.trial.add(machine, causes, sensors):
+                trial, self.trial = self.trial, None
+                trial.save(complete=True)
+                self._event("INFO", f"Test saved: {trial.data['label']}, {trial.summary()}.")
+        except OSError as error:
+            self.trial = None
+            self._event(SENSOR_ERROR, f"The test could not be saved: {error}")
 
     def _finish_calibration(self):
         seconds, samples = self.calibration["seconds"], self.calibration["samples"]
@@ -250,7 +305,7 @@ class Monitor:
             else:
                 self.vectors[name] = row
                 model = self.models[name]
-                score, reasons = model.score(row, guard=self.config["engine"] == "auto")
+                score, reasons = model.score(row, guard=self.config.get("int8_range_fallback", False))
                 if model.fallback:
                     self.fallbacks.append(name)
                 if name == "current":
@@ -368,6 +423,13 @@ class Monitor:
                 except OSError as error:
                     self._event(SENSOR_ERROR, f"The log could not be written: {error}")
                     self.log = None
+            if self.store:
+                try:
+                    self.store.add(self.source["mode"], machine, sensors)
+                except sqlite3.Error as error:
+                    self._stop_storing(error)
+            if self.trial:
+                self._record_trial(machine, causes, sensors)
             if self.alerts and self.source["mode"] == "hardware":
                 self.alerts.update(self.last)
 
@@ -384,6 +446,11 @@ class Monitor:
     def _event(self, level, text):
         self.events.appendleft({"second": self.second + 1, "time": datetime.now().strftime("%H:%M:%S"),
                                 "level": level, "text": text})
+        if self.store:
+            try:
+                self.store.event(self.source["mode"], level, text)
+            except sqlite3.Error as error:
+                self._stop_storing(error)
 
     # ---- results -----------------------------------------------------------------------
     def engines(self):
@@ -396,6 +463,7 @@ class Monitor:
             calibration = self.calibration and {k: self.calibration[k] for k in ("ticks", "seconds")}
             return {**(self.last or {}), "source": self.source, "counters": dict(self.counters),
                     "events": list(self.events)[:30], "calibration": calibration, "engines": self.engines(),
+                    "trial": self.trial and {k: self.trial.data[k] for k in ("label", "seconds", "planned_seconds")},
                     "fallbacks": list(self.fallbacks),
                     "memory_MB": self.process.memory_info().rss / 1024 ** 2,
                     "dropped": self.device.dropped() if self.device else 0, "session": self.started.isoformat()}
@@ -404,6 +472,12 @@ class Monitor:
         with self.lock:
             return [{"second": r["second"], "scores": {n: s["score"] for n, s in r["sensors"].items()}}
                     for r in list(self.history)[-rows:]]
+
+    def past_trend(self, hours):
+        with self.lock:
+            if not self.store:
+                raise ValueError("Saved history exists for the simulated motor and live sensors only.")
+            return self.store.trend(self.source["mode"], hours)
 
     @staticmethod
     def _cells(row):
@@ -419,6 +493,10 @@ class Monitor:
             yield self._cells(row)
 
     def close_device(self):
+        self.stop_trial("The data source was closed.")
+        if self.store:
+            self.store.close()
+            self.store = None
         if self.device:
             self.device.stop()
         if self.log:
@@ -432,6 +510,7 @@ class Monitor:
         while not stop.is_set():
             try:
                 self.tick()
+                notify("READY=1\nWATCHDOG=1")
             except Exception as error:
                 with self.lock:
                     self.last = None        # the page then shows "No data", never an old "Normal"

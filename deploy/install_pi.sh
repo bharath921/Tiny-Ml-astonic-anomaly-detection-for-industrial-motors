@@ -40,5 +40,6 @@ echo
 echo "Done. Next:"
 echo "  1. Restart:          sudo reboot"
 echo "  2. Test the sensors: .venv/bin/python hardware/check_sensors.py"
-echo "  3. Start the app:    .venv/bin/python dashboard/app.py --mode hardware --host 0.0.0.0"
-echo "  4. Start at power-on, once it all works: sudo systemctl enable --now machine-monitor"
+echo "  3. Set a password:   .venv/bin/python dashboard/app.py --set-password"
+echo "  4. Start the app:    .venv/bin/python dashboard/app.py --mode hardware --host 0.0.0.0"
+echo "  5. Start at power-on, once it all works: sudo systemctl enable --now machine-monitor"

@@ -11,10 +11,12 @@
   "nominal_voltage_V": 12.0,
   "voltage_ripple_limit_V": 0.15,
   "engine": "auto",
+  "int8_range_fallback": false,
   "calibration_choices_seconds": [60, 600],
   "baseline_margin": 1.5,
   "motor_on_current_A": 0.05,
   "settle_seconds": 5,
   "log_folder": "data/logs",
-  "log_days_kept": 30
+  "log_days_kept": 30,
+  "history_days_kept": 90
 }

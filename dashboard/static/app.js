@@ -6,12 +6,13 @@ const SENSORS = {
   temperature: ["Temperature", "°C", 1], voltage: ["Voltage", "V", 2]};
 const WORDS = {NORMAL: "Normal", WARNING: "Warning", ANOMALY: "Anomaly", "SENSOR ERROR": "Sensor error",
   "NOT AVAILABLE": "Not available", "NEEDS BASELINE": "Needs baseline", PAUSED: "Paused", STOPPED: "Motor stopped"};
-const SPAN = 120;                                // seconds shown in each trend
+let span = 120, past = null;                     // seconds shown, and saved history when a day or week is chosen
 
 // The browser preview replaces this object. The real app talks to Flask.
 const request = async (path, body) => {
   const reply = await fetch("/api/" + path, body ? {method: "POST",
     headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : {signal: AbortSignal.timeout(4000)});
+  if (reply.status === 401) location.href = "/login";
   const data = await reply.json();
   if (!reply.ok) throw Object.assign(new Error(data.error || "The request failed."), {refused: true});
   return data;
@@ -68,13 +69,13 @@ const strips = Object.entries(SENSORS).map(([id, [name]]) => {
   scoring.append(score, when);
   const chart = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   chart.setAttribute("role", "img");
-  chart.setAttribute("aria-label", `${name} score over the last two minutes`);
+  chart.setAttribute("aria-label", `${name} score over time`);
   const why = make("p", "", "why");
   row.append(title, scoring, chart, why);
   $("strips").append(row);
   chart.addEventListener("pointermove", event => {
     const box = chart.getBoundingClientRect();
-    hover = Math.round((trend.at(-1)?.second || 0) - SPAN + (event.clientX - box.left) / box.width * SPAN);
+    hover = Math.round((past ? past.now : trend.at(-1)?.second || 0) - span + (event.clientX - box.left) / box.width * span);
     draw();
   });
   chart.addEventListener("pointerleave", () => { hover = null; draw(); });
@@ -82,15 +83,18 @@ const strips = Object.entries(SENSORS).map(([id, [name]]) => {
 });
 
 function draw() {
-  const end = trend.at(-1)?.second || 0;
+  const rows = past ? past.rows : trend, step = past ? past.step : 1;
+  const end = past ? past.now : trend.at(-1)?.second || 0;
   for (const {id, chart, score, when} of strips) {
     const width = chart.clientWidth || 600, height = 84;
-    const x = second => (second - end + SPAN) / SPAN * (width - 4);
+    const x = second => (second - end + span) / span * (width - 4);
     const y = ratio => 6 + (2 - Math.log10(Math.min(100, Math.max(.1, ratio)))) / 3 * (height - 12);
-    let line = "", over = "", open = false, previous = null;
-    for (const row of trend) {
+    let line = "", over = "", open = false, previous = null, before = 0;
+    for (const row of rows) {
       const ratio = row.scores[id];
-      if (ratio === null || row.second < end - SPAN) { open = false; previous = null; continue; }
+      if (ratio == null || row.second < end - span) { open = false; previous = null; continue; }
+      if (row.second - before > 2.5 * step) { open = false; previous = null; }   // the monitor was off
+      before = row.second;
       const point = `${x(row.second).toFixed(1)} ${y(ratio).toFixed(1)}`;
       line += (open ? "L" : "M") + point;
       if (ratio > 1) over += `M${previous || point}L${point}`;
@@ -104,10 +108,11 @@ function draw() {
       <path d="${line}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>
       <path d="${over}" fill="none" stroke="var(--ANOMALY)" stroke-width="3" stroke-linecap="round"/>` +
       (hover === null ? "" : `<line x1="${x(hover)}" x2="${x(hover)}" y2="${height}" stroke="var(--soft)"/>`);
-    const picked = hover === null ? trend.at(-1) : trend.find(row => row.second === hover);
+    const picked = hover === null ? trend.at(-1) : rows.find(row => Math.abs(row.second - hover) <= step / 2);
     const ratio = picked?.scores[id];
     score.textContent = ratio == null ? "–" : ratio >= 100 ? Math.round(ratio).toLocaleString("en") : ratio.toFixed(2);
-    when.textContent = hover === null ? "score" : `score ${Math.max(0, end - hover)} s ago`;
+    when.textContent = hover === null ? "score" : past ? `highest, ${new Date(hover * 1000).toLocaleString([], {weekday: "short", hour: "2-digit", minute: "2-digit"})}`
+      : `score ${Math.max(0, end - hover)} s ago`;
   }
 }
 
@@ -193,7 +198,10 @@ function show() {
     return item;
   }) : [make("li", "No events yet.")]));
   if (!state.events.length) $("events").firstChild.style.display = "block";
-  $("calibrate").disabled = Boolean(state.calibration);
+  $("calibrate").disabled = Boolean(state.calibration || state.trial);
+  $("trial").textContent = state.trial ? `Stop test (${clock(state.trial.planned_seconds - state.trial.seconds)} left)` : "Start test";
+  if (state.source.mode === "replay" && past) { $("range").value = "0"; span = 120; past = null; }
+  $("rangeLabel").hidden = Boolean(window.previewApi) || state.source.mode === "replay";
   $("system").textContent = state.memory_MB === undefined ? "" :
     `Processing ${state.processing_ms.toFixed(1)} ms each second. Program memory ${state.memory_MB.toFixed(0)} MB.` +
     (state.source.mode === "hardware" ? ` Lost or rejected sensor reads: ${state.dropped}.` : "") +
@@ -290,7 +298,7 @@ function describeJudging() {
       "int8 autoencoder": "INT8 autoencoder trained on this motor's own healthy readings."}[engine];
     const m = models[id];
     return `Autoencoder ${m.layers.join("-")}, ${m.parameters.toLocaleString("en")} parameters, ${engine.toUpperCase()}.` +
-      (engine === "int8" && limits.engine === "auto" ? " Uses float32 outside the INT8 range." : "") +
+      (engine === "int8" && limits.int8_range_fallback ? " Uses float32 outside the INT8 range." : "") +
       (id === "current" ? " Also checks the healthy reference at the selected load. The larger score determines the alert." : "");
   };
   const rows = [["Sound", network("sound")], ["Vibration", network("vibration")], ["Current", network("current")],
@@ -316,6 +324,16 @@ function describeJudging() {
   }));
 }
 
+async function loadPast() {
+  const hours = Number($("range").value);
+  if (!hours) { span = 120; past = null; }
+  else {
+    try { past = await api.request(`past?hours=${hours}`); span = hours * 3600; }
+    catch (error) { if (error.refused) { $("range").value = "0"; span = 120; past = null; } }
+  }
+  draw();
+}
+
 async function start() {
   try { setup = await api.request("setup"); } catch { await refresh(); setTimeout(start, 2000); return; }
   fill($("load"), Object.keys(setup.options.recordings), load => `${load} Nm`);
@@ -329,6 +347,9 @@ async function start() {
   if (source.voltage) $("voltage").value = source.voltage;
   if (source.fault) $("fault").value = source.fault;
   fill($("length"), setup.limits.calibration_choices_seconds, seconds => seconds < 60 ? `${seconds} seconds` : `${seconds / 60} min`);
+  fill($("trialLabel"), setup.options.trial_labels, capital);
+  fill($("trialLength"), setup.options.trial_lengths, s => s < 60 ? `${s} seconds` : s < 3600 ? `${s / 60} min` : `${s / 3600} h`);
+  $("logout").hidden = !setup.login;
   $("live").disabled = !setup.options.live_available;
   layoutControls();
   $("controls").addEventListener("submit", event => event.preventDefault());
@@ -339,6 +360,11 @@ async function start() {
     if (abnormal && !confirm("The machine is not normal now. Calibrating teaches the system that this is healthy. Have you checked the machine?")) return;
     send("calibrate", {seconds: Number($("length").value), confirmed: abnormal});
   });
+  $("trial").addEventListener("click", () => send("trial", state.trial ? {stop: true}
+    : {label: $("trialLabel").value, seconds: Number($("trialLength").value)}));
+  $("range").addEventListener("change", loadPast);
+  setInterval(() => { if (past) loadPast(); }, 60000);
+  $("logout").addEventListener("click", async () => { await api.request("logout", {}); location.href = "/login"; });
   $("silence").addEventListener("click", () => send("silence", {}));
   $("beep").addEventListener("change", () => { audio = audio || new AudioContext(); audio.resume(); });
   addEventListener("resize", () => { draw(); if (state?.signals) drawSignals(); });

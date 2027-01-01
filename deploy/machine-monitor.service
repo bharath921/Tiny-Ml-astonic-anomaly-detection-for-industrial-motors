@@ -3,11 +3,15 @@ Description=Industrial machine monitor
 After=sound.target
 
 [Service]
+Type=notify
 User=@USER@
 WorkingDirectory=@PROJECT@
 ExecStart="@PROJECT@/.venv/bin/python" dashboard/app.py --mode hardware --host 0.0.0.0
 Restart=on-failure
 RestartSec=5
+# Restart when monitoring freezes for 30 seconds. Exit status 2 means that no password is set.
+WatchdogSec=30
+RestartPreventExitStatus=2
 
 [Install]
 WantedBy=multi-user.target

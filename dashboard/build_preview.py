@@ -74,6 +74,7 @@ def main(output):
     read = lambda name: (HERE / "static" / name).read_text(encoding="utf8")
     description = ("A machine monitoring dashboard with one large status, five sensor trend strips and an event "
                    "history. Choose a recorded motor fault or a simulated one and watch which sensors react.")
+    page = page.replace('<label id="rangeLabel">', '<label id="rangeLabel" hidden>')
     replacements = {
         "</title>": f'</title>\n<meta name="claude:search" content="{description}">',
         '<link rel="stylesheet" href="/static/style.css">': f"<style>{read('style.css')}</style>",

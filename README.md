@@ -14,15 +14,19 @@ Open http://127.0.0.1:5000 and select recorded data or the simulated motor. To c
 
 ## Dashboard results and limitations
 
-The dashboard now compares current with healthy readings at the selected motor load and uses the higher of that score and the autoencoder score. In automatic mode, replay switches to float32 when a reading exceeds the INT8 input range. On the prototype, the fallback is the motor's calibrated baseline.
+The sound, vibration and current autoencoders run in INT8. Current is also compared with healthy readings at the selected motor load, and the higher of the two scores counts.
 
-| Replayed signal | Fault windows detected with INT8 alone | Fault windows detected in automatic mode | Healthy windows flagged in automatic mode |
+| Replayed signal | Fault windows detected by INT8 alone | Fault windows detected by the dashboard | Healthy windows flagged by the dashboard |
 | --- | ---: | ---: | ---: |
 | Current | 2,061 / 3,960 (52.0%) | 2,622 / 3,960 (66.2%) | 2 / 108 |
-| Vibration | 3,455 / 3,960 (87.2%) | 3,431 / 3,960 (86.6%) | 1 / 108 |
+| Vibration | 3,455 / 3,960 (87.2%) | 3,455 / 3,960 (87.2%) | 1 / 108 |
 | Sound | 240 / 240 | 240 / 240 | 0 / 10 |
 
 These counts describe individual seconds before alert confirmation. The recordings were reused during development, and sound has only one healthy recording. Small rotor imbalances still caused missed alerts. See the [replay analysis](evaluation/README.md#dashboard-replay-check), [per-load results](evaluation/metrics/replay_checks.csv) and [confirmed alerts by recording](evaluation/metrics/replay_alerts.csv).
+
+Readings outside the INT8 input range stay in INT8, because the error is measured against the original reading. An optional switch to float32 (`int8_range_fallback` in the settings) would move 82% of vibration and 98% of sound windows to float32, and it detected 24 fewer vibration windows.
+
+The dashboard also has a password, 90 days of saved history and a recorder for labelled hardware tests. See the [dashboard notes](dashboard/README.md).
 
 Calibration cancels if sensor readings are missing or invalid, vibration clips, the motor stops or the supply or temperature exceeds a warning limit. Review the [demo limits](dashboard/config.json) against the actual motor and power supply before live use. See the [hardware guide](documentation/hardware_setup.md) for the remaining Raspberry Pi checks.
 

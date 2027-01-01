@@ -83,7 +83,7 @@ class PrototypeAutoencoder:
     """An INT8 autoencoder trained on this machine's own data by training/train_prototype.py."""
     engine = "int8 autoencoder"
 
-    def __init__(self, folder, sensor, baseline_id, margin, baseline):
+    def __init__(self, folder, sensor, baseline_id, margin, baseline=None):
         from quantization.tflite_tools import TFLiteModel
         card = json.loads((Path(folder) / f"{sensor}.json").read_text(encoding="utf8"))
         if card["baseline_id"] != baseline_id:
@@ -96,7 +96,7 @@ class PrototypeAutoencoder:
 
     def score(self, features):
         z = (np.asarray(features, float) - self.mean) / self.scale
-        self.fallback = self.model.outside_range(z)
+        self.fallback = self.baseline is not None and self.model.outside_range(z)
         if self.fallback:
             return self.baseline.score(features)
         squared = (z - self.model.run(z)) ** 2

@@ -2,7 +2,12 @@
 
 Run `python dashboard/app.py` from the repository root and open http://127.0.0.1:5000. Stop it with Ctrl+C.
 
-On the Raspberry Pi, `python dashboard/app.py --host 0.0.0.0` lets other devices on the same network open it. There is no login, so use this only on a network you trust.
+To open it from other devices, set a password once and then allow network access:
+
+    python dashboard/app.py --set-password
+    python dashboard/app.py --host 0.0.0.0
+
+The app refuses network access without a password. Five wrong passwords cause a 60-second wait. Traffic is plain HTTP, so use it only on a network you trust, never on the open internet.
 
 ## Data sources
 
@@ -29,8 +34,31 @@ Healthy replay uses only windows that the models never trained on. Recordings ar
 | `config.json` | All limits and timings |
 | `export_runtime.py` | Rebuilds `runtime/` after training. Needs TensorFlow |
 | `build_preview.py` | Builds a one-file browser preview |
+| `access.py` | Password login |
+| `history_store.py` | Saved events and one row a minute, in SQLite |
+| `trials.py` | Recorder for labelled tests |
+| `watchdog.py` | Tells systemd that monitoring is alive |
 
-Live mode writes one CSV a day to `data/logs/` and keeps 30 days.
+## Saved data
+
+Everything is in `data/`, which is not uploaded to GitHub.
+
+| Where | What | Kept for |
+| --- | --- | --- |
+| `data/history.db` | Events and the highest score of each minute, for the 24-hour and 7-day trends | 90 days |
+| `data/logs/` | Every second of live readings, one CSV a day | 30 days |
+| `data/trials/` | Recorded tests | Until you delete them |
+| `data/prototype/` | Healthy baseline and models trained on your motor | Until you delete them |
+
+## Record a test
+
+Use this for your experiments with the simulated motor or live sensors.
+
+1. Calibrate, and wait for Normal.
+2. Make the safe change, for example fix the small weight, then start the motor and wait until the page stops showing "Motor stopped".
+3. Choose the matching test and length, and press **Start test**. Alert confirmation restarts, so the delay counts from that moment.
+4. Repeat each change about 10 times. Also record long healthy runs.
+5. Run `python evaluation/evaluate_prototype.py`. It gives the detection rate with a 95% interval, the delay, and the false alarms per hour.
 
 ## Limits to know
 
@@ -42,7 +70,7 @@ Live mode writes one CSV a day to `data/logs/` and keeps 30 days.
 
 ## Runtime checks
 
-The default auto engine uses float32 for replay windows that would overflow the INT8 input range. Prototype models use their calibrated healthy baseline for these windows. The dashboard reports the affected sensors. Explicit int8 replay mode is for reproducing the original quantized benchmark.
+The default auto engine runs every window in INT8 when LiteRT is installed, and in float32 otherwise. `int8_range_fallback` switches out-of-range windows to float32 (replay) or the healthy baseline (prototype). It is off, because it detected fewer vibration faults. The page reports any sensor that uses it.
 
 For current replay, the higher of the autoencoder and load-specific distance ratios is used. Run `python evaluation/check_replay.py` after rebuilding the runtime bundle. The simulator and prototype do not use the industrial load references. Recalibrate at each change of operating regime.
 

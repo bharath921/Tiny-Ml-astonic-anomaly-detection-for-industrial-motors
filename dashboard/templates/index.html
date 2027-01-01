@@ -10,7 +10,7 @@
 <header>
   <div><h1>Industrial machine monitor</h1>
   <p>Quantized edge AI for motor predictive maintenance</p></div>
-  <p id="modeBadge">Connecting</p>
+  <div id="corner"><p id="modeBadge">Connecting</p><button type="button" id="logout" hidden>Sign out</button></div>
 </header>
 
 <main>
@@ -78,6 +78,9 @@
   <label class="simulation hardware calibration">Calibration length <select id="length"></select></label>
   <button type="button" id="calibrate" class="simulation hardware calibration">Calibrate healthy baseline</button>
   <button type="button" id="silence" class="hardware">Silence buzzer</button>
+  <label class="simulation hardware calibration">Record a test <select id="trialLabel"></select></label>
+  <label class="simulation hardware calibration">Test length <select id="trialLength"></select></label>
+  <button type="button" id="trial" class="simulation hardware calibration">Start test</button>
   <label id="beepLabel"><input type="checkbox" id="beep"> Sound an alarm</label>
   <p id="sourceNote"></p>
 </form>
@@ -93,7 +96,7 @@
 
 <section aria-labelledby="sensorsTitle">
   <div class="head"><h2 id="sensorsTitle">Anomaly scores</h2>
-  <p>Score 1.0 is the limit. Each trend covers the last two minutes.</p></div>
+  <p>Score 1.0 is the limit. <label id="rangeLabel">Show <select id="range"><option value="0">last 2 minutes</option><option value="24">last 24 hours</option><option value="168">last 7 days</option></select></label></p></div>
   <div id="strips"></div>
 </section>
 

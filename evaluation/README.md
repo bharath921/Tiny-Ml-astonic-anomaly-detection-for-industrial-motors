@@ -4,15 +4,15 @@
 
 Run `python evaluation/check_replay.py` from the repository root. It builds the [current references](../dashboard/runtime/current_reference.json), [per-load comparison](metrics/replay_checks.csv) and [confirmed alerts](metrics/replay_alerts.csv). All original benchmark files remain separate.
 
-| Sensor | Original INT8 detections | Auto mode detections | Healthy windows flagged in auto mode |
+| Sensor | INT8 autoencoder alone | Dashboard (INT8, plus the load reference for current) | Healthy windows flagged by the dashboard |
 | --- | ---: | ---: | ---: |
 | Current | 2,061 / 3,960 | 2,622 / 3,960 | 2 / 108 |
-| Vibration | 3,455 / 3,960 | 3,431 / 3,960 | 1 / 108 |
+| Vibration | 3,455 / 3,960 | 3,455 / 3,960 | 1 / 108 |
 | Sound | 240 / 240 | 240 / 240 | 0 / 10 |
 
 These are exploratory one-second replay counts. Audio includes validation faults. The same recordings informed previous design decisions. None of these numbers measure performance on a new motor.
 
-The INT8 range check switched 49 current, 3,354 vibration and 245 sound windows to float32, including healthy and faulty windows. This is mixed precision. Vibration lost 24 detections. Current uses the larger of two scores, the guarded autoencoder and the mean squared standardized distance for the known load. Each load uses the first 60% of its normal recording to fit the distance and the next 20% to calibrate the log-error threshold. The final 20% supplies the healthy replay. This cannot establish transfer to unknown loads.
+The dashboard runs every window in INT8. The `guarded` rows show an optional setting, `int8_range_fallback`, which switches out-of-range windows to float32: 49 current, 3,354 vibration and 245 sound windows. It lost 24 vibration detections, so it is off by default. Current uses the larger of two scores, the INT8 autoencoder and the mean squared standardized distance for the known load. Each load uses the first 60% of its normal recording to fit the distance and the next 20% to calibrate the log-error threshold. The final 20% supplies the healthy replay. This cannot establish transfer to unknown loads.
 
 After three exceedances in five seconds, 38 of 42 faulty current streams and 39 of 42 faulty vibration streams raised at least one alert. No normal excerpts raised a confirmed alert. Each stream starts from a reset state and plays once, without looping. These are individual sensor checks. The separate sources do not support a synchronized accuracy estimate.
 
