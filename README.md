@@ -1,6 +1,30 @@
 # Industrial motor anomaly detection
 
-This project explores machine condition monitoring with audio, vibration, current and temperature. The planned prototype will run on a Raspberry Pi 3 and monitor voltage separately. The software is complete: trained models, INT8 versions, sensor drivers and a web dashboard. It has not been tested on real hardware yet.
+This project monitors machine sound, vibration, current, temperature and supply voltage. The desktop dashboard supports recorded data and a simulated motor. Raspberry Pi drivers and calibration tools are included. Physical performance and alert limits still require validation on the prototype.
+
+## Windows quick start
+
+From PowerShell in the project root, use Python 3.11. Skip the first two commands when the project environment is already installed.
+
+    py -3.11 -m venv .venv
+    .\.venv\Scripts\python.exe -m pip install -r deploy/windows-py311.lock.txt
+    .\.venv\Scripts\python.exe dashboard/app.py
+
+Open http://127.0.0.1:5000 and select recorded data or the simulated motor. To check the installation, run `.\.venv\Scripts\python.exe -m pytest tests -q`. The [version list](deploy/windows-py311.lock.txt) captures the Windows environment, including the web server and LiteRT. A dashboard-only installation can use `requirements-dashboard.txt`. Use the separate Pi installer for Raspberry Pi OS.
+
+## Dashboard results and limitations
+
+The dashboard now compares current with healthy readings at the selected motor load and uses the higher of that score and the autoencoder score. In automatic mode, replay switches to float32 when a reading exceeds the INT8 input range. On the prototype, the fallback is the motor's calibrated baseline.
+
+| Replayed signal | Fault windows detected with INT8 alone | Fault windows detected in automatic mode | Healthy windows flagged in automatic mode |
+| --- | ---: | ---: | ---: |
+| Current | 2,061 / 3,960 (52.0%) | 2,622 / 3,960 (66.2%) | 2 / 108 |
+| Vibration | 3,455 / 3,960 (87.2%) | 3,431 / 3,960 (86.6%) | 1 / 108 |
+| Sound | 240 / 240 | 240 / 240 | 0 / 10 |
+
+These counts describe individual seconds before alert confirmation. The recordings were reused during development, and sound has only one healthy recording. Small rotor imbalances still caused missed alerts. See the [replay analysis](evaluation/README.md#dashboard-replay-check), [per-load results](evaluation/metrics/replay_checks.csv) and [confirmed alerts by recording](evaluation/metrics/replay_alerts.csv).
+
+Calibration cancels if sensor readings are missing or invalid, vibration clips, the motor stops or the supply or temperature exceeds a warning limit. Review the [demo limits](dashboard/config.json) against the actual motor and power supply before live use. See the [hardware guide](documentation/hardware_setup.md) for the remaining Raspberry Pi checks.
 
 ## Reproduce the checks
 
@@ -54,6 +78,7 @@ See the [Phase 7 results](evaluation/README.md) for findings, figures and limits
     python training/train_sound_cnn.py
     python quantization/convert_int8.py
     python dashboard/export_runtime.py
+    python evaluation/check_replay.py
     python -m pytest tests
 
 Settings are in [training_config.json](training/training_config.json). Each folder under `models/float32/` holds the model, its loss histories, its test errors and a model card with the scaler.

@@ -44,7 +44,7 @@ def build(samples, baseline_id, models, margin, notes):
         detectors[sensor] = HealthyBaseline(samples[sensor], floor, names, margin)
         if models and (Path(models) / f"{sensor}.json").exists():
             try:
-                detectors[sensor] = PrototypeAutoencoder(models, sensor, baseline_id, margin)
+                detectors[sensor] = PrototypeAutoencoder(models, sensor, baseline_id, margin, detectors[sensor])
             except (ImportError, ValueError, OSError) as error:
                 notes.append(f"The trained {sensor} model was not used: {error}")
     return detectors

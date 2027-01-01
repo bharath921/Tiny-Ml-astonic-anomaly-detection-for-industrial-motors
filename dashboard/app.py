@@ -49,6 +49,8 @@ def create_app(monitor):
     @app.post("/api/calibrate")
     def calibrate():
         body = request.get_json()
+        if not isinstance(body, dict):
+            raise ValueError("Send a JSON object.")
         monitor.start_calibration(body.get("seconds"), body.get("confirmed"))
         return jsonify(monitor.snapshot())
 
@@ -88,9 +90,13 @@ if __name__ == "__main__":
     monitor = Monitor(alerts=alerts)
     if args.mode != "replay":
         monitor.configure({"mode": args.mode})
-    threading.Thread(target=monitor.run, daemon=True).start()
+    stop = threading.Event()
+    worker = threading.Thread(target=monitor.run, args=(stop,), daemon=True)
+    worker.start()
     print(f"Open http://{'127.0.0.1' if args.host == '0.0.0.0' else args.host}:{args.port}")
     try:
         serve(create_app(monitor), host=args.host, port=args.port, threads=4)
     finally:
+        stop.set()
+        worker.join()
         monitor.close_device()

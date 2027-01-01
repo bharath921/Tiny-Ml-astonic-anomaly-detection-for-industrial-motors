@@ -26,6 +26,14 @@ class TFLiteModel:
         self.output = self.interpreter.get_output_details()[0]
         self.is_int8 = self.input["dtype"] == np.int8
 
+    def outside_range(self, x):
+        """Match the rounding used in run, before the input is clipped."""
+        if not self.is_int8:
+            return False
+        scale, zero = self.input["quantization"]
+        codes = np.round(np.asarray(x, np.float32) / scale) + zero
+        return bool(np.any((codes < -128) | (codes > 127)))
+
     def run(self, x):
         """Return the reconstruction of one standardized input as float."""
         x = np.asarray(x, np.float32)

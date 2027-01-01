@@ -22,7 +22,7 @@ ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
 
 from dashboard import baseline_store
-from dashboard.detectors import Autoencoder, temperature_score, voltage_score
+from dashboard.detectors import Autoencoder, temperature_score, voltage_score, load_score
 from dashboard.disk_log import DiskLog
 from fusion.decision_engine import (ANOMALY, NEEDS_BASELINE, NORMAL, NOT_AVAILABLE, PAUSED, SENSOR_ERROR,
                                     STOPPED, WARNING, SensorState, advice, machine_state)
@@ -53,6 +53,19 @@ class Monitor:
 
     def __init__(self, config=None, seed=None, live_factory=None, data_folder=None, alerts=None):
         self.config = config or json.loads((HERE / "config.json").read_text(encoding="utf8"))
+        for field in ("temperature_limits_C", "voltage_tolerance_percent"):
+            limits = self.config[field]
+            if not 0 < limits["warning"] < limits["anomaly"] < float("inf"):
+                raise ValueError(f"{field} requires positive, increasing limits.")
+        for field in ("nominal_voltage_V", "voltage_ripple_limit_V", "baseline_margin"):
+            if not 0 < self.config[field] < float("inf"):
+                raise ValueError(f"Invalid {field}")
+        if not all(type(self.config[key]) is int for key in ("confirm_windows", "confirm_out_of", "clear_windows")):
+            raise ValueError("Use whole seconds for confirmation and clearing.")
+        if not (1 <= self.config["confirm_windows"] <= self.config["confirm_out_of"]
+                and self.config["clear_windows"] >= 1 and self.config["anomaly_ratio"] > 1):
+            raise ValueError("Invalid alert confirmation settings.")
+        self.references = json.loads((HERE / "runtime/current_reference.json").read_text())
         self.cards = json.loads((HERE / "runtime/models.json").read_text(encoding="utf8"))
         with np.load(HERE / "runtime/models.npz") as arrays:
             arrays = dict(arrays)
@@ -113,12 +126,16 @@ class Monitor:
         with self.lock:
             if self.source.get("mode") == source["mode"] != "replay":
                 if source["mode"] == "simulation":
+                    if self.calibration and source["fault"] != self.device.fault:
+                        self.calibration = None
+                        self._event("INFO", "Calibration cancelled because the simulated condition changed.")
                     self.device.fault = source["fault"]     # the same motor develops a fault
                 self.source = source
                 return
             self.close_device()
             self.source, self.calibration = source, None
             self.second = self.running_seconds = 0
+            self.fallbacks = []
             self.settling = 0
             self.counters = {WARNING: 0, ANOMALY: 0}
             self.states = {s: SensorState(self.config) for s in SENSORS}
@@ -174,10 +191,14 @@ class Monitor:
         with self.lock:
             if self.source["mode"] == "replay":
                 raise ValueError("Replay uses the trained thresholds. Calibration is for the simulated or real motor.")
-            if seconds not in choices:
+            if type(seconds) is not int or seconds not in choices:
                 raise ValueError("Unknown calibration length.")
-            if self.machine == STOPPED or self.last is None:
+            if self.calibration:
+                raise ValueError("Calibration is already running.")
+            if self.machine == STOPPED or self.last is None or self.settling:
                 raise ValueError("Start the motor before you calibrate.")
+            if self.machine == SENSOR_ERROR:
+                raise ValueError("Restore the missing sensor before calibration.")
             if self.machine in (WARNING, ANOMALY) and confirmed is not True:
                 raise ValueError("The machine is not normal. Check it first, then confirm that it is healthy.")
             self.calibration = {"seconds": seconds, "samples": {name: [] for name in baseline_store.LEARNED}, "ticks": 0}
@@ -213,7 +234,7 @@ class Monitor:
 
     def _read_replay(self):
         """Return sensor -> (value shown, score, reasons), or a state name if there is no reading."""
-        readings, self.vectors = {}, {}
+        readings, self.vectors, self.fallbacks = {}, {}, []
         for name in SENSORS:
             key = (f"voltage|{self.source['voltage']}" if name == "voltage"
                    else f"{name}|{self.source['load']}|{self.source['condition']}")
@@ -228,7 +249,14 @@ class Monitor:
                 readings[name] = (float(row[0]), temperature_score(row[0], self.config), [])
             else:
                 self.vectors[name] = row
-                score, reasons = self.models[name].score(row)
+                model = self.models[name]
+                score, reasons = model.score(row, guard=self.config["engine"] == "auto")
+                if model.fallback:
+                    self.fallbacks.append(name)
+                if name == "current":
+                    local = load_score(row, self.references[self.source["load"]], model.names)
+                    if local[0] > score:
+                        score, reasons = local
                 shown = None if name == "sound" else float(row[0])    # RMS is the first feature
                 readings[name] = (shown, score, reasons)
         return readings
@@ -238,7 +266,7 @@ class Monitor:
         """Raw blocks -> sensor -> (value shown, feature vector or None)."""
         found = {}
         for name, block in blocks.items():
-            if block is None:
+            if block is None or not np.size(block) or not np.isfinite(block).all():
                 continue
             if name in baseline_store.LEARNED:
                 found[name] = getattr(features, name)(block)
@@ -249,7 +277,15 @@ class Monitor:
     def _read_device(self):
         """Read the virtual motor or the real sensors."""
         blocks, self.problems = self.device.read()
+        self.fallbacks = []
         found = self._extract(blocks)
+        if self.calibration and (not all(name in found for name in SENSORS) or
+                found["current"][0] < self.config["motor_on_current_A"] or
+                self.settling or features.is_clipped(blocks["vibration"]) or
+                temperature_score(found["temperature"][0], self.config) > 1 or
+                voltage_score(found["voltage"][0], np.std(blocks["voltage"]), self.config) > 1):
+            self.calibration = None
+            self._event(SENSOR_ERROR, "Calibration cancelled. Check sensors, motor operation and supply limits.")
         self.vectors = {name: vector for name, (_, vector) in found.items() if vector is not None}
         # Without a current sensor we cannot tell whether the motor runs, so keep monitoring.
         is_on = found["current"][0] >= self.config["motor_on_current_A"] if "current" in found else True
@@ -278,6 +314,8 @@ class Monitor:
                     readings[name] = (value, NEEDS_BASELINE)
                     continue
                 score, reasons = self.detectors[name].score(vector)
+                if getattr(self.detectors[name], "fallback", False):
+                    self.fallbacks.append(name)
                 if name == "vibration" and features.is_clipped(blocks["vibration"]):
                     score = max(score, 2 * self.config["anomaly_ratio"])
                     reasons = [{"feature": "readings beyond the sensor's range", "share": 1.0}]
@@ -358,6 +396,7 @@ class Monitor:
             calibration = self.calibration and {k: self.calibration[k] for k in ("ticks", "seconds")}
             return {**(self.last or {}), "source": self.source, "counters": dict(self.counters),
                     "events": list(self.events)[:30], "calibration": calibration, "engines": self.engines(),
+                    "fallbacks": list(self.fallbacks),
                     "memory_MB": self.process.memory_info().rss / 1024 ** 2,
                     "dropped": self.device.dropped() if self.device else 0, "session": self.started.isoformat()}
 
@@ -386,10 +425,11 @@ class Monitor:
             self.log.close()
         self.device = self.log = None
 
-    def run(self):
+    def run(self, stop=None):
         """Tick forever at the configured rate. A failed tick is reported, not hidden."""
         due = time.monotonic()
-        while True:
+        stop = stop or threading.Event()
+        while not stop.is_set():
             try:
                 self.tick()
             except Exception as error:
@@ -397,4 +437,4 @@ class Monitor:
                     self.last = None        # the page then shows "No data", never an old "Normal"
                     self._event(SENSOR_ERROR, f"Processing failed: {type(error).__name__}: {error}")
             due = max(due + self.config["update_seconds"], time.monotonic())
-            time.sleep(max(0, due - time.monotonic()))
+            stop.wait(max(0, due - time.monotonic()))

@@ -5,6 +5,7 @@
   "confirm_out_of": 5,
   "clear_windows": 5,
   "anomaly_ratio": 3.0,
+  "limits_reviewed": false,
   "temperature_limits_C": {"warning": 50, "anomaly": 65},
   "voltage_tolerance_percent": {"warning": 10, "anomaly": 20},
   "nominal_voltage_V": 12.0,

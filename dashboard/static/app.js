@@ -2,7 +2,7 @@
 {
 const $ = id => document.getElementById(id);
 const SENSORS = {
-  sound: ["Sound", "dB", 1], vibration: ["Vibration", "g RMS", 2], current: ["Current", "A", 2],
+  sound: ["Sound", "dBFS", 1], vibration: ["Vibration", "g RMS", 2], current: ["Current", "A", 2],
   temperature: ["Temperature", "°C", 1], voltage: ["Voltage", "V", 2]};
 const WORDS = {NORMAL: "Normal", WARNING: "Warning", ANOMALY: "Anomaly", "SENSOR ERROR": "Sensor error",
   "NOT AVAILABLE": "Not available", "NEEDS BASELINE": "Needs baseline", PAUSED: "Paused", STOPPED: "Motor stopped"};
@@ -133,9 +133,11 @@ function drawSignals() {
   if (!vibration) { $("bands").replaceChildren(make("p", "No vibration signal", "small")); return; }
   // Power varies by a factor of thousands, so the bars use a logarithmic scale.
   const values = [...Object.values(vibration.now), ...Object.values(vibration.healthy || {})].filter(v => v > 0);
+  if (!values.length) { $("bands").replaceChildren(make("p", "No measurable vibration power", "small")); return; }
   const top = Math.log10(Math.max(...values)), floor = Math.log10(Math.min(...values)) - .5;
   const size = v => `${Math.max(1, (Math.log10(Math.max(v, 1e-12)) - floor) / (top - floor) * 100)}%`;
-  $("bands").replaceChildren(...Object.entries(vibration.now).map(([band, value]) => {
+  const ordered = Object.entries(vibration.now).sort(([a],[b]) => parseFloat(a)-parseFloat(b));
+  $("bands").replaceChildren(...ordered.map(([band, value]) => {
     const row = make("div", "", "band"), bars = make("div"), now = make("i"), healthy = vibration.healthy?.[band];
     now.style.width = size(value);
     bars.append(now);
@@ -194,7 +196,8 @@ function show() {
   $("calibrate").disabled = Boolean(state.calibration);
   $("system").textContent = state.memory_MB === undefined ? "" :
     `Processing ${state.processing_ms.toFixed(1)} ms each second. Program memory ${state.memory_MB.toFixed(0)} MB.` +
-    (state.source.mode === "hardware" ? ` Lost or rejected sensor reads: ${state.dropped}.` : "");
+    (state.source.mode === "hardware" ? ` Lost or rejected sensor reads: ${state.dropped}.` : "") +
+    (state.fallbacks?.length ? ` Outside INT8 range: ${state.fallbacks.join(", ")}. Using ${state.source.mode === "replay" ? "float32" : "the calibrated baseline"}.` : "");
   describeJudging();
   if (state.machine !== lastMachine && ["WARNING", "ANOMALY"].includes(state.machine)) beep();
   lastMachine = state.machine;
@@ -213,7 +216,16 @@ function beep() {
 async function refresh() {
   try {
     const latest = await api.request("state");
-    if (!latest.sensors) throw new Error("No reading yet");
+    if (!latest.sensors) {
+      $("status").dataset.state = "OFFLINE";
+      $("statusWord").textContent = "Waiting";
+      $("modeBadge").textContent = "Waiting for a reading";
+      $("statusText").textContent = latest.events?.[0]?.text || "Waiting for the first sensor readings.";
+      for (const {lamp, dot, value} of Object.values(tags)) {
+        lamp.textContent = "Waiting"; lamp.dataset.state = dot.dataset.state = ""; value.textContent = "–";
+      }
+      return;
+    }
     state = latest;
     if (state.session !== session || state.second > (trend.at(-1)?.second || 0) + 1) {
       session = state.session;
@@ -242,7 +254,8 @@ function layoutControls() {
     .forEach(node => { node.hidden = !node.classList.contains(mode()) || (window.previewApi && node.classList.contains("calibration")); });
   $("sourceNote").textContent = {replay: "These are real recordings of an industrial test motor, played side by side. They were not all recorded at the same moment. Voltage is always simulated, and sound exists only for five recordings at 0 Nm.",
     simulation: "Software generates raw sensor signals and sends them through the same steps as the real sensors. They are not measurements.",
-    hardware: "Readings come from the sensors connected to this Raspberry Pi. Calibrate again after you move a sensor or change the motor, its speed or its load."}[mode()] +
+    hardware: "Calibrate again after moving a sensor or changing the motor, speed or load. " +
+      (setup.limits.limits_reviewed ? "Using configured alert limits." : "Demo limits active. Review voltage and temperature settings for this motor before relying on alerts.")}[mode()] +
     (setup.options.live_available ? "" : " Live sensors can be chosen only on the Raspberry Pi.");
 }
 function fillConditions() {
@@ -275,8 +288,10 @@ function describeJudging() {
     if (state.source.mode !== "replay") return {undefined: "Waiting for a healthy baseline.",
       "healthy baseline": "Distance from this motor's own healthy readings.",
       "int8 autoencoder": "INT8 autoencoder trained on this motor's own healthy readings."}[engine];
-    const m = models[id], test = m.test[engine];
-    return `Autoencoder ${m.layers.join("-")}, ${m.parameters.toLocaleString("en")} parameters, ${engine.toUpperCase()}. On test data it flagged ${Math.round(test.recall * 100)}% of faulty seconds and ${test.false_alarms} of ${test.healthy} healthy seconds.`;
+    const m = models[id];
+    return `Autoencoder ${m.layers.join("-")}, ${m.parameters.toLocaleString("en")} parameters, ${engine.toUpperCase()}.` +
+      (engine === "int8" && limits.engine === "auto" ? " Uses float32 outside the INT8 range." : "") +
+      (id === "current" ? " Also checks the healthy reference at the selected load. The larger score determines the alert." : "");
   };
   const rows = [["Sound", network("sound")], ["Vibration", network("vibration")], ["Current", network("current")],
     ["Temperature", `Fixed limits: warning above ${t.warning} °C, anomaly above ${t.anomaly} °C. Replace these with your motor's rated limits.`],

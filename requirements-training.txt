@@ -1,8 +1,6 @@
+-r requirements.txt
+-r requirements-dashboard.txt
 tensorflow==2.22.1
 keras==3.16.0
 scikit-learn==1.9.1
-numpy
-pandas
-matplotlib
 pytest
-ai-edge-litert

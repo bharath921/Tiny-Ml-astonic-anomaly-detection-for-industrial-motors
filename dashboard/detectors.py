@@ -18,6 +18,14 @@ def _reasons(squared, names):
     return [{"feature": names[i], "share": float(squared[i] / total)} for i in top]
 
 
+def load_score(raw, reference, names):
+    """Distance from the healthy current signature at a known replay load."""
+    if names != reference["features"]:
+        raise ValueError("Rebuild the current reference after changing the feature order.")
+    squared = ((np.asarray(raw, float) - reference["mean"]) / reference["scale"]) ** 2
+    return float(squared.mean() / reference["limit"]), _reasons(squared, names)
+
+
 class Autoencoder:
     """A trained autoencoder: INT8 when LiteRT is installed, otherwise float32 in NumPy."""
 
@@ -36,17 +44,21 @@ class Autoencoder:
                 if engine == "int8":
                     raise
         self.limit = card["limits"][self.engine]
+        self.float_limit = card["limits"]["float32"]
+        self.fallback = False
 
-    def score(self, raw):
+    def score(self, raw, guard=False):
         z = (np.asarray(raw, float) - self.mean) / self.scale
-        if self.interpreter:
+        self.fallback = bool(guard and self.interpreter and self.interpreter.outside_range(z))
+        if self.interpreter and not self.fallback:
             output = self.interpreter.run(z)
         else:
             output = z
             for weights, bias, activation in self.layers:
                 output = activation(output @ weights + bias)
         squared = (z - output) ** 2
-        return float(squared.mean() / self.limit), _reasons(squared, self.names)
+        limit = self.float_limit if self.fallback else self.limit
+        return float(squared.mean() / limit), _reasons(squared, self.names)
 
 
 class HealthyBaseline:
@@ -71,7 +83,7 @@ class PrototypeAutoencoder:
     """An INT8 autoencoder trained on this machine's own data by training/train_prototype.py."""
     engine = "int8 autoencoder"
 
-    def __init__(self, folder, sensor, baseline_id, margin):
+    def __init__(self, folder, sensor, baseline_id, margin, baseline):
         from quantization.tflite_tools import TFLiteModel
         card = json.loads((Path(folder) / f"{sensor}.json").read_text(encoding="utf8"))
         if card["baseline_id"] != baseline_id:
@@ -79,9 +91,14 @@ class PrototypeAutoencoder:
         self.names, self.mean, self.scale = card["features"], np.array(card["mean"]), np.array(card["scale"])
         self.limit = card["limit"] * margin
         self.model = TFLiteModel(Path(folder) / f"{sensor}.tflite")
+        self.baseline = baseline
+        self.fallback = False
 
     def score(self, features):
         z = (np.asarray(features, float) - self.mean) / self.scale
+        self.fallback = self.model.outside_range(z)
+        if self.fallback:
+            return self.baseline.score(features)
         squared = (z - self.model.run(z)) ** 2
         return float(squared.mean() / self.limit), _reasons(squared, self.names)
 
