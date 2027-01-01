@@ -1,0 +1,44 @@
+{
+  "experiment": "matched/temperature/at_2Nm",
+  "sensor": "temperature",
+  "group": "matched",
+  "candidate": "proposed_tanh",
+  "seed": 1,
+  "layers": [
+    4,
+    3,
+    2,
+    3,
+    4
+  ],
+  "bottleneck": 2,
+  "parameters": 48,
+  "held_back_loss": {
+    "proposed_relu": 0.5099599987268448,
+    "proposed_tanh": 0.2284430593252182,
+    "compact_tanh": 0.2537368208169937
+  },
+  "train_windows": 58,
+  "early_stopping_windows": 14,
+  "input_abs_max_train": 3.730213165283203,
+  "scaler": {
+    "features": [
+      "temp1_C_mean",
+      "temp1_C_range",
+      "temp2_C_mean",
+      "temp2_C_range"
+    ],
+    "mean": [
+      28.099415007226696,
+      0.02904621295490485,
+      28.878449068748434,
+      0.03043923686803835
+    ],
+    "scale": [
+      0.11261618886604399,
+      0.009797112246338984,
+      0.1098826134833594,
+      0.010284861921141161
+    ]
+  }
+}

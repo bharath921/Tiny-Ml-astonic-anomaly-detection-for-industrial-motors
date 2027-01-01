@@ -1,0 +1,40 @@
+{
+  "experiment": "prepared/12V_DC/main",
+  "sensor": "12V_DC",
+  "group": "prepared",
+  "candidate": "compact_tanh",
+  "seed": 0,
+  "layers": [
+    3,
+    1,
+    3
+  ],
+  "bottleneck": 1,
+  "parameters": 10,
+  "held_back_loss": {
+    "proposed_relu": 0.7045013904571533,
+    "proposed_tanh": 0.33679232001304626,
+    "compact_tanh": 0.3597303628921509
+  },
+  "train_windows": 146,
+  "early_stopping_windows": 34,
+  "input_abs_max_train": 1.8594132661819458,
+  "scaler": {
+    "features": [
+      "dc_rms_V",
+      "mean_V",
+      "std_V"
+    ],
+    "mean": [
+      11.999484183333333,
+      11.99944543888889,
+      0.030316305555555555
+    ],
+    "scale": [
+      0.08629667221738142,
+      0.08629687889844524,
+      0.003227358209463486
+    ]
+  },
+  "scaler_source": "normalized/12V_DC/main/scaler.json"
+}

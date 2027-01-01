@@ -1,0 +1,43 @@
+{
+  "experiment": "prepared/temperature/train_4Nm",
+  "sensor": "temperature",
+  "group": "prepared",
+  "candidate": "compact_tanh",
+  "seed": 2,
+  "layers": [
+    4,
+    2,
+    4
+  ],
+  "bottleneck": 2,
+  "parameters": 22,
+  "held_back_loss": {
+    "proposed_relu": 0.5950539112091064,
+    "proposed_tanh": 0.519939374923706,
+    "compact_tanh": 0.4627797782421112
+  },
+  "train_windows": 96,
+  "early_stopping_windows": 24,
+  "input_abs_max_train": 4.006928443908691,
+  "scaler": {
+    "features": [
+      "temp1_C_mean",
+      "temp1_C_range",
+      "temp2_C_mean",
+      "temp2_C_range"
+    ],
+    "mean": [
+      27.41019239330357,
+      0.02750555239026474,
+      27.822719483210147,
+      0.030660436695720907
+    ],
+    "scale": [
+      0.16467263468482682,
+      0.010040142590008495,
+      0.6142618109579068,
+      0.0109269906605817
+    ]
+  },
+  "scaler_source": "normalized/temperature/train_4Nm/scaler.json"
+}

@@ -1,6 +1,6 @@
 # Industrial motor anomaly detection
 
-This project explores machine condition monitoring with audio, vibration, current and temperature. The planned prototype will run on a Raspberry Pi 3 and monitor voltage separately. Neural autoencoder training, INT8 conversion and hardware validation are pending.
+This project explores machine condition monitoring with audio, vibration, current and temperature. The planned prototype will run on a Raspberry Pi 3 and monitor voltage separately. The software is complete: trained models, INT8 versions, sensor drivers and a web dashboard. It has not been tested on real hardware yet.
 
 ## Reproduce the checks
 
@@ -42,6 +42,34 @@ The [preparation script](prepare_splits.py) fits each Z-score scaler on healthy 
 Current, temperature and vibration each rotate 0, 2 and 4 Nm through training, validation and testing. Evaluate each configuration separately because a new load can trigger false alarms. Audio uses consecutive segments of one healthy recording, so its results are exploratory. Both synthetic voltage datasets keep whole runs together and remain separate from the motor recordings.
 
 Extreme standardized values are preserved. Check for saturation before INT8 deployment.
+
+## Autoencoder training and evaluation
+
+See the [Phase 7 results](evaluation/README.md) for findings, figures and limits. Use Python 3.11 in a virtual environment, from the repository root.
+
+    python -m pip install -r requirements-training.txt
+    python training/train_autoencoder.py --workers 2
+    python evaluation/evaluate.py
+    python evaluation/plot_results.py
+    python training/train_sound_cnn.py
+    python quantization/convert_int8.py
+    python dashboard/export_runtime.py
+    python -m pytest tests
+
+Settings are in [training_config.json](training/training_config.json). Each folder under `models/float32/` holds the model, its loss histories, its test errors and a model card with the scaler.
+
+## Dashboard web application
+
+The [dashboard](dashboard/) runs locally, without internet or TensorFlow. See its [notes](dashboard/README.md).
+
+    python -m pip install -r requirements-dashboard.txt
+    python dashboard/app.py
+
+Open http://127.0.0.1:5000. It replays the recordings through the trained models, runs a simulated motor, or reads live sensors on a Raspberry Pi.
+
+## Hardware
+
+Follow the [hardware setup guide](documentation/hardware_setup.md) for wiring, installation, calibration and on-device measurements.
 
 ## Synthetic voltage datasets
 

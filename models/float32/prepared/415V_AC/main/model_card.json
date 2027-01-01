@@ -1,0 +1,43 @@
+{
+  "experiment": "prepared/415V_AC/main",
+  "sensor": "415V_AC",
+  "group": "prepared",
+  "candidate": "compact_tanh",
+  "seed": 2,
+  "layers": [
+    4,
+    2,
+    4
+  ],
+  "bottleneck": 2,
+  "parameters": 22,
+  "held_back_loss": {
+    "proposed_relu": 0.28932580775144745,
+    "proposed_tanh": 0.0013371604727581143,
+    "compact_tanh": 0.0010799987241625786
+  },
+  "train_windows": 146,
+  "early_stopping_windows": 34,
+  "input_abs_max_train": 2.971315860748291,
+  "scaler": {
+    "features": [
+      "ry_rms_V",
+      "yb_rms_V",
+      "br_rms_V",
+      "max_deviation_pct"
+    ],
+    "mean": [
+      414.7299010055555,
+      414.7298540388889,
+      414.7304927055556,
+      0.0022658722222222223
+    ],
+    "scale": [
+      2.548568222503729,
+      2.5498159573966546,
+      2.548261420184915,
+      0.0012203777877296646
+    ]
+  },
+  "scaler_source": "normalized/415V_AC/main/scaler.json"
+}

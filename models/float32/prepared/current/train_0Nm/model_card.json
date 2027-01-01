@@ -1,0 +1,58 @@
+{
+  "experiment": "prepared/current/train_0Nm",
+  "sensor": "current",
+  "group": "prepared",
+  "candidate": "compact_tanh",
+  "seed": 2,
+  "layers": [
+    9,
+    3,
+    9
+  ],
+  "bottleneck": 3,
+  "parameters": 66,
+  "held_back_loss": {
+    "proposed_relu": 0.22103389203548432,
+    "proposed_tanh": 0.1872332513332367,
+    "compact_tanh": 0.2047971159219742
+  },
+  "train_windows": 240,
+  "early_stopping_windows": 60,
+  "input_abs_max_train": 4.205861568450928,
+  "scaler": {
+    "features": [
+      "current_A_rms",
+      "current_A_std",
+      "current_A_peak_ac",
+      "current_A_crest",
+      "current_A_kurtosis",
+      "current_A_power_0_100",
+      "current_A_power_100_500",
+      "current_A_power_500_2000",
+      "current_A_power_2000_12800"
+    ],
+    "mean": [
+      2.200930655424453,
+      2.2005449535855757,
+      4.22957401268176,
+      1.9220454884479605,
+      1.5067975114304337,
+      4.81802064373578,
+      0.0008700115330050394,
+      0.0004698436953489386,
+      0.02315542072061838
+    ],
+    "scale": [
+      0.004256786579613874,
+      0.0042387172229338,
+      0.16111634032586306,
+      0.07281340849185834,
+      0.0005589243632661903,
+      0.018824904018184187,
+      3.6112573469181846e-05,
+      4.24261239130562e-05,
+      0.0003043139172388767
+    ]
+  },
+  "scaler_source": "normalized/current/train_0Nm/scaler.json"
+}

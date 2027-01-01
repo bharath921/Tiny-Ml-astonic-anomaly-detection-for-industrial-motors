@@ -1,0 +1,4 @@
+# gpiozero and lgpio come from Raspberry Pi OS. See deploy/install_pi.sh.
+-r requirements-dashboard.txt
+smbus2
+luma.oled

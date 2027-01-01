@@ -8,3 +8,5 @@ __pycache__/
 *.tdms
 *.mat
 *.xlsx
+/data/
+/results/

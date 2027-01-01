@@ -1,0 +1,19 @@
+{
+  "update_seconds": 1.0,
+  "history_rows": 3600,
+  "confirm_windows": 3,
+  "confirm_out_of": 5,
+  "clear_windows": 5,
+  "anomaly_ratio": 3.0,
+  "temperature_limits_C": {"warning": 50, "anomaly": 65},
+  "voltage_tolerance_percent": {"warning": 10, "anomaly": 20},
+  "nominal_voltage_V": 12.0,
+  "voltage_ripple_limit_V": 0.15,
+  "engine": "auto",
+  "calibration_choices_seconds": [60, 600],
+  "baseline_margin": 1.5,
+  "motor_on_current_A": 0.05,
+  "settle_seconds": 5,
+  "log_folder": "data/logs",
+  "log_days_kept": 30
+}

@@ -1,0 +1,21 @@
+{
+  "random_seeds": [0, 1, 2, 3, 4],
+  "learning_rate": 0.005,
+  "batch_size": 16,
+  "max_epochs": 1500,
+  "early_stopping_patience": 50,
+  "early_stopping_fraction": 0.2,
+  "selection_tolerance": 0.10,
+  "threshold_percentiles": [95, 97, 99],
+  "primary_percentile": 95,
+  "matched_split": {"train": 0.6, "validation": 0.2, "test": 0.2},
+  "excluded_vibration_suffix": "_dominant_hz",
+  "hidden_layers": {
+    "mic": [32, 16, 8],
+    "vibration": [24, 12, 6],
+    "current": [6, 3],
+    "temperature": [3, 2],
+    "12V_DC": [2, 1],
+    "415V_AC": [3, 2]
+  }
+}

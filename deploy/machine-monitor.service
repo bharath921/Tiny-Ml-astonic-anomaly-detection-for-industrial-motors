@@ -1,0 +1,13 @@
+[Unit]
+Description=Industrial machine monitor
+After=sound.target
+
+[Service]
+User=@USER@
+WorkingDirectory=@PROJECT@
+ExecStart="@PROJECT@/.venv/bin/python" dashboard/app.py --mode hardware --host 0.0.0.0
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,8 @@
+{
+  "microphone": {"device": "plughw:CARD=sndrpigooglevoi,DEV=0", "rate_Hz": 16000},
+  "adxl345": {"bus": 1, "address": "0x53", "rate_Hz": 800},
+  "ina219": {"bus": 1, "address": "0x40", "shunt_ohm": 0.1, "rate_Hz": 50},
+  "ds18b20": {"folder": "/sys/bus/w1/devices"},
+  "alerts": {"green_led": 17, "yellow_led": 27, "red_led": 22, "buzzer": 23, "oled_address": "0x3C"},
+  "stale_after_seconds": 3
+}

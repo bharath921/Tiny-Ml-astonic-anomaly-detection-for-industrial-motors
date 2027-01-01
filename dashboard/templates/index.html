@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Industrial machine monitor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div><h1>Industrial machine monitor</h1>
+  <p>Quantized edge AI for motor predictive maintenance</p></div>
+  <p id="modeBadge">Connecting</p>
+</header>
+
+<main>
+<section id="status" data-state="OFFLINE">
+  <div id="verdict">
+    <p id="machineName">Machine status</p>
+    <p id="statusWord" aria-live="polite">Connecting</p>
+    <p id="statusText">Waiting for the first reading.</p>
+    <dl>
+      <div><dt>Running time</dt><dd id="runtime">0:00</dd></div>
+      <div><dt>Warnings</dt><dd id="warnings">0</dd></div>
+      <div><dt>Anomalies</dt><dd id="anomalies">0</dd></div>
+    </dl>
+  </div>
+  <div id="machine">
+    <div class="tags" id="tagsTop"></div>
+    <svg viewBox="0 0 600 300" role="img" aria-label="Motor driving a blower, with the five sensor positions">
+      <!-- blower -->
+      <path d="M452 62h122v34h-34z" fill="#8d958f"/><path d="M452 62h122v9H452z" fill="#cdd3ce"/>
+      <circle cx="510" cy="150" r="74" fill="#8d958f"/><circle cx="510" cy="150" r="68" fill="#cdd3ce"/>
+      <circle cx="510" cy="150" r="56" fill="#3c423e"/>
+      <g id="blades"><path id="blade" d="M510 150q-10-30 6-52 16 6 14 24-4 18-20 28z" fill="#e9ece8"/>
+        <use href="#blade" transform="rotate(60 510 150)"/><use href="#blade" transform="rotate(120 510 150)"/>
+        <use href="#blade" transform="rotate(180 510 150)"/><use href="#blade" transform="rotate(240 510 150)"/>
+        <use href="#blade" transform="rotate(300 510 150)"/></g>
+      <circle cx="510" cy="150" r="12" fill="#8d958f"/><circle cx="510" cy="150" r="5" fill="#3c423e"/>
+      <path d="M470 212h80l12 26H458z" fill="#6f7771"/>
+      <!-- motor -->
+      <g id="motor">
+        <path d="M424 140h20v20h-20z" fill="#e9ece8"/><path d="M424 153h20v7h-20z" fill="#8d958f"/>
+        <path d="M205 205h42l8 33h-58zM343 205h42l8 33h-58z" fill="#6f7771"/>
+        <path d="M152 98q-20 52 0 104h34V98z" fill="#8d958f"/><path d="M152 98q-9 20-10 40h44V98z" fill="#cdd3ce"/>
+        <path d="M186 88h212v124H186z" fill="#aeb6b0"/><path d="M186 88h212v30H186z" fill="#e9ece8"/>
+        <path d="M186 184h212v28H186z" fill="#7d857f"/>
+        <path d="M186 101h212M186 114h212M186 127h212M186 140h212M186 153h212M186 166h212M186 179h212M186 192h212" stroke="#5b625d" stroke-width="2.5"/>
+        <path d="M398 96h16q12 6 12 22v64q0 16-12 22h-16z" fill="#8d958f"/><path d="M398 96h16q12 6 12 22v10h-28z" fill="#cdd3ce"/>
+        <path d="M282 168h74v46h-74z" fill="#3c423e"/><path d="M282 168h74v9h-74z" fill="#6f7771"/>
+      </g>
+      <path d="M130 238h450v11H130z" fill="#3c423e"/>
+      <!-- supply and cable -->
+      <path d="M319 214v28q0 24-24 24H128" fill="none" stroke="#151716" stroke-width="8" stroke-linecap="round"/>
+      <path d="M26 196h104v84H26z" fill="#3c423e"/><path d="M26 196h104v13H26z" fill="#6f7771"/>
+      <path d="M84 218l-22 27h14l-6 23 24-30H79z" fill="#e9ece8"/>
+      <path d="M236 254h26v24h-26z" fill="#e9ece8"/>
+      <!-- microphone -->
+      <path d="M96 84h8v104h-8z" fill="#3c423e"/><path d="M100 50a16 16 0 0 1 16 16v14a16 16 0 0 1-32 0V66a16 16 0 0 1 16-16z" fill="#e9ece8"/>
+      <path d="M85 66h30M85 76h30" stroke="#5b625d" stroke-width="2.5"/>
+      <g id="leads"></g>
+    </svg>
+    <div class="tags" id="tagsBottom"></div>
+  </div>
+</section>
+
+<form id="controls">
+  <fieldset id="modes">
+    <legend>Data source</legend>
+    <label><input type="radio" name="mode" value="replay" checked> Recorded data</label>
+    <label><input type="radio" name="mode" value="simulation"> Simulated motor</label>
+    <label><input type="radio" name="mode" value="hardware" id="live"> Live sensors</label>
+  </fieldset>
+  <label class="replay">Motor load <select id="load"></select></label>
+  <label class="replay">Machine condition <select id="condition"></select></label>
+  <label class="replay">Voltage (synthetic) <select id="voltage"></select></label>
+  <label class="simulation">Simulated fault <select id="fault"></select></label>
+  <label class="simulation hardware calibration">Calibration length <select id="length"></select></label>
+  <button type="button" id="calibrate" class="simulation hardware calibration">Calibrate healthy baseline</button>
+  <button type="button" id="silence" class="hardware">Silence buzzer</button>
+  <label id="beepLabel"><input type="checkbox" id="beep"> Sound an alarm</label>
+  <p id="sourceNote"></p>
+</form>
+
+<section aria-labelledby="signalsTitle">
+  <div class="head"><h2 id="signalsTitle">What the motor sounds and feels like</h2>
+  <p class="key"><span class="now">Now</span> <span class="healthy">Healthy average</span></p></div>
+  <div class="columns">
+    <figure><figcaption>Sound spectrum, 64 Log-Mel bands</figcaption><svg id="spectrum" role="img" aria-label="Sound spectrum now and when healthy"></svg></figure>
+    <figure><figcaption>Vibration power by frequency band</figcaption><div id="bands"></div></figure>
+  </div>
+</section>
+
+<section aria-labelledby="sensorsTitle">
+  <div class="head"><h2 id="sensorsTitle">Anomaly scores</h2>
+  <p>Score 1.0 is the limit. Each trend covers the last two minutes.</p></div>
+  <div id="strips"></div>
+</section>
+
+<section id="edge" aria-labelledby="edgeTitle">
+  <h2 id="edgeTitle">How the edge AI decides, every second</h2>
+  <ol id="steps"></ol>
+</section>
+
+<div class="columns" id="lower">
+  <section aria-labelledby="eventsTitle">
+    <div class="head"><h2 id="eventsTitle">Event history</h2><a id="export" href="/api/export.csv">Export CSV</a></div>
+    <ol id="events"></ol>
+  </section>
+  <section aria-labelledby="modelsTitle">
+    <div class="head"><h2 id="modelsTitle">How each sensor is judged</h2></div>
+    <dl id="models"></dl>
+    <p id="system" class="small"></p>
+  </section>
+</div>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

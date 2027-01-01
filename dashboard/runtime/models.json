@@ -1,0 +1,208 @@
+{
+  "vibration": {
+    "model": "all_loads/vibration/main",
+    "layers": [
+      36,
+      6,
+      36
+    ],
+    "parameters": 474,
+    "activations": [
+      "tanh",
+      "linear"
+    ],
+    "features": [
+      "v1_g_rms",
+      "v1_g_std",
+      "v1_g_peak_ac",
+      "v1_g_crest",
+      "v1_g_kurtosis",
+      "v1_g_power_0_100",
+      "v1_g_power_100_500",
+      "v1_g_power_500_2000",
+      "v1_g_power_2000_12800",
+      "v2_g_rms",
+      "v2_g_std",
+      "v2_g_peak_ac",
+      "v2_g_crest",
+      "v2_g_kurtosis",
+      "v2_g_power_0_100",
+      "v2_g_power_100_500",
+      "v2_g_power_500_2000",
+      "v2_g_power_2000_12800",
+      "v3_g_rms",
+      "v3_g_std",
+      "v3_g_peak_ac",
+      "v3_g_crest",
+      "v3_g_kurtosis",
+      "v3_g_power_0_100",
+      "v3_g_power_100_500",
+      "v3_g_power_500_2000",
+      "v3_g_power_2000_12800",
+      "v4_g_rms",
+      "v4_g_std",
+      "v4_g_peak_ac",
+      "v4_g_crest",
+      "v4_g_kurtosis",
+      "v4_g_power_0_100",
+      "v4_g_power_100_500",
+      "v4_g_power_500_2000",
+      "v4_g_power_2000_12800"
+    ],
+    "limits": {
+      "float32": 0.4177342494312875,
+      "int8": 0.4171621811770543
+    },
+    "test": {
+      "float32": {
+        "recall": 0.86641,
+        "false_alarms": 1,
+        "healthy": 108
+      },
+      "int8": {
+        "recall": 0.87247,
+        "false_alarms": 1,
+        "healthy": 108
+      }
+    }
+  },
+  "current": {
+    "model": "all_loads/current/main",
+    "layers": [
+      9,
+      6,
+      3,
+      6,
+      9
+    ],
+    "parameters": 168,
+    "activations": [
+      "tanh",
+      "tanh",
+      "tanh",
+      "linear"
+    ],
+    "features": [
+      "current_A_rms",
+      "current_A_std",
+      "current_A_peak_ac",
+      "current_A_crest",
+      "current_A_kurtosis",
+      "current_A_power_0_100",
+      "current_A_power_100_500",
+      "current_A_power_500_2000",
+      "current_A_power_2000_12800"
+    ],
+    "limits": {
+      "float32": 0.007460110913971438,
+      "int8": 0.007032329126710431
+    },
+    "test": {
+      "float32": {
+        "recall": 0.50025,
+        "false_alarms": 1,
+        "healthy": 108
+      },
+      "int8": {
+        "recall": 0.52045,
+        "false_alarms": 2,
+        "healthy": 108
+      }
+    }
+  },
+  "sound": {
+    "model": "prepared/mic/main",
+    "layers": [
+      64,
+      8,
+      64
+    ],
+    "parameters": 1096,
+    "activations": [
+      "tanh",
+      "linear"
+    ],
+    "features": [
+      "mel_00",
+      "mel_01",
+      "mel_02",
+      "mel_03",
+      "mel_04",
+      "mel_05",
+      "mel_06",
+      "mel_07",
+      "mel_08",
+      "mel_09",
+      "mel_10",
+      "mel_11",
+      "mel_12",
+      "mel_13",
+      "mel_14",
+      "mel_15",
+      "mel_16",
+      "mel_17",
+      "mel_18",
+      "mel_19",
+      "mel_20",
+      "mel_21",
+      "mel_22",
+      "mel_23",
+      "mel_24",
+      "mel_25",
+      "mel_26",
+      "mel_27",
+      "mel_28",
+      "mel_29",
+      "mel_30",
+      "mel_31",
+      "mel_32",
+      "mel_33",
+      "mel_34",
+      "mel_35",
+      "mel_36",
+      "mel_37",
+      "mel_38",
+      "mel_39",
+      "mel_40",
+      "mel_41",
+      "mel_42",
+      "mel_43",
+      "mel_44",
+      "mel_45",
+      "mel_46",
+      "mel_47",
+      "mel_48",
+      "mel_49",
+      "mel_50",
+      "mel_51",
+      "mel_52",
+      "mel_53",
+      "mel_54",
+      "mel_55",
+      "mel_56",
+      "mel_57",
+      "mel_58",
+      "mel_59",
+      "mel_60",
+      "mel_61",
+      "mel_62",
+      "mel_63"
+    ],
+    "limits": {
+      "float32": 2.143794424487579,
+      "int8": 2.1503397531665587
+    },
+    "test": {
+      "float32": {
+        "recall": 1.0,
+        "false_alarms": 0,
+        "healthy": 10
+      },
+      "int8": {
+        "recall": 1.0,
+        "false_alarms": 0,
+        "healthy": 10
+      }
+    }
+  }
+}
